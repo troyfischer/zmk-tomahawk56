@@ -1,21 +1,17 @@
-Important shortcuts: \
-Lower layer: PgDn + any key \
-Upper layer: PgUp + any key
+Important shortcuts:
 
-Changing Bluetooth profile/switching between devices: PgDn + 1/2/3/4/5 \
-Erasing Bluetooth profile: PgDn + ESC
+- Numbers: hold Caps Lock, the left Escape thumb, or the right Enter thumb.
+- Symbol 1: hold the right Escape/Symbol 1 thumb.
+- Symbol 2: hold the right Backspace/Symbol 2 thumb.
+- Function row: hold the right Command/Function thumb.
+- Admin: hold the backslash key.
+- AOE4: double-tap the lower-right pinky key; the underglow flashes when the
+  layer toggles.
 
-Toggle RGB On/Off: PgDn + 6 \
-Hue Up: PgDn + 7 \
-Hue Down: PgDn + U \
-Saturation Up: PgDn + 8 \
-Saturation Down: PgDn + I \
-Brightness Up: PgDn + 9 \
-Brightness Down: PgDn + O (letter) \
-Speed Up: PgDn + 0 \
-Speed Down: PgDn + P \
-Next Effect: PgDn + DEL \
-Previous Effect: PgDn + - 
+On the Admin layer, the number row clears/selects Bluetooth profiles 1-5. RGB
+controls occupy the right side of the first two rows, and volume controls are
+on the right home row. The two outer keys on the bottom row enter the
+bootloader.
 
 Physical power switch is located new USB-C connector. \
 Left Half, Right Half \

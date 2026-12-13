@@ -1,118 +1,70 @@
-#+title: Tomahawk56 ZMK Keymap
-#+PROPERTY: header-args:c :comments no :padline no
+#+TITLE: Tomahawk56 ZMK Keymap
+#+PROPERTY: header-args :tangle tomahawk56.keymap :noweb yes :mkdirp yes :main no
 
-This file is the literate source for =tomahawk56.keymap=.
+This file is the literate source for [[file:tomahawk56.keymap][tomahawk56.keymap]].
+Edit here, then tangle (=C-c C-v t=) to regenerate the keymap. Both files are
+committed; the keymap is the generated build artifact and should never be
+hand-edited directly.
 
-To regenerate the keymap from this document, run =org-babel-tangle= from Emacs while visiting this file.
+* Includes and layer indices
 
-This file is also configured to tangle automatically on save via a file-local Emacs hook.
+Layer indices must match the order of the layer nodes below. ZMK assigns
+indices by position, not by node name, so inserting or reordering a layer
+without updating these definitions silently repoints every layer behavior.
 
-*WARNING*: ZMK layers are indexed by their *position* in the keymap block, NOT by
-the =#define= value. The =#define= numbers in the =includes-and-defines= block MUST
-match the order that layers appear in the keymap. If you reorder layers or add/remove
-layers, you MUST update the =#define= values to match. Getting this wrong will cause
-layers to point to the wrong places, and you may lose access to the Admin/bootloader
-layer — requiring a physical reset button double-tap to recover.
+Current node order: base, numbers, function, symbol 1, symbol 2, AOE4,
+AOE4 FN, and admin.
 
+The optional nice!view configuration remains documented but disabled. The
+Tomahawk has 28 underglow LEDs.
 
-* Tangled Output
-
-#+begin_src c :tangle tomahawk56.keymap :noweb yes
-<<license>>
-<<includes-and-defines>>
-<<optional-hardware>>
-<<led-strip>>
-<<root>>
-#+end_src
-
-* Header
-
-#+name: license
-#+begin_src c
+#+begin_src C
 /*
  * Copyright (c) 2020 The ZMK Contributors
  *
  * SPDX-License-Identifier: MIT
  */
-#+end_src
-
-#+name: includes-and-defines
-#+begin_src c
 #include <behaviors.dtsi>
 #include <dt-bindings/zmk/bt.h>
 #include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/pointing.h>
 #include <dt-bindings/zmk/rgb.h>
 #include <dt-bindings/zmk/backlight.h>
 
 #define BASE 0
 #define NUMBERS 1
-#define SYMBOL_1 2
-#define SYMBOL_2 3
-#define AOE4 4
-#define AOE4_FN 5
-#define ADMIN 6
-#+end_src
-
-* Hardware Notes
-
-#+name: optional-hardware
-#+begin_src c
+#define FUNCTION 2
+#define SYMBOL_1 3
+#define SYMBOL_2 4
+#define AOE4 5
+#define AOE4_FN 6
+#define ADMIN 7
 /*
  * Assign the cs-gpios pin to 4.
  * Uncomment these next few lines if implementing nice!view Displays
  */
 
 // nice_view_spi: &spi0 { cs-gpios = <&pro_micro 4 GPIO_ACTIVE_HIGH>; };
-#+end_src
-
-#+name: led-strip
-#+begin_src c
 // Uncomment this block if using RGB
 &led_strip {
     chain-length = <28>;
 };
-#+end_src
-
-
-* Keymap
-
-#+name: root
-#+begin_src c :noweb yes
 / {
-    behaviors {
-<<hm-behavior>>
-
-<<tg-behavior>>
-
-<<td-aoe4-behavior>>
-    };
-
-    keymap {
-        compatible = "zmk,keymap";
-
-<<default-layer>>
-
-<<numbers-layer>>
-
-<<symbol-1-layer>>
-
-<<symbol-2-layer>>
-
-<<aoe4-layer>>
-    
-<<aoe4-fn-layer>>
-
-<<admin-layer>>
-
-        extra_3 { status = "reserved"; };
-    };
-};
 #+end_src
 
-** Behaviors
+* Behaviors
 
-#+name: hm-behavior
-#+begin_src c
+Custom behaviors shared across the keymap:
+
+- ~hm~ provides tap-preferred home-row modifiers with a 200ms tapping term.
+- ~td_aoe4~ ignores a single tap and toggles AOE4 on a double tap.
+- ~layer_toggle_flash~ toggles the requested layer first, then inverts the
+  underglow for 250ms as confirmation. Two relative ~RGB_TOG~ operations
+  restore the previous on/off state without changing color, effect,
+  brightness, or saturation.
+
+#+begin_src C
+    behaviors {
         hm: homerow_mods {
             compatible = "zmk,behavior-hold-tap";
             #binding-cells = <2>;
@@ -121,79 +73,85 @@ layer — requiring a physical reset button double-tap to recover.
             flavor = "tap-preferred";
             bindings = <&kp>, <&kp>;
         };
-#+end_src
 
-#+name: tg-behavior
-#+begin_src c
-        tg: tab_game_toggle {
-            compatible = "zmk,behavior-hold-tap";
-            #binding-cells = <2>;
-            tapping-term-ms = <200>;
-            quick-tap-ms = <50>;
-            flavor = "tap-preferred";
-            bindings = <&kp>, <&tog>;
-        };
-#+end_src
-
-#+name: td-aoe4-behavior
-#+begin_src c
         td_aoe4: tap_dance_aoe4 {
             compatible = "zmk,behavior-tap-dance";
             #binding-cells = <0>;
             tapping-term-ms = <300>;
-            bindings = <&none>, <&tog AOE4>;
+            bindings = <&none>, <&layer_toggle_flash AOE4>;
         };
+    };
+
+    macros {
+        layer_toggle_flash: layer_toggle_flash {
+            compatible = "zmk,behavior-macro-one-param";
+            #binding-cells = <1>;
+            wait-ms = <0>;
+            tap-ms = <0>;
+            bindings =
+                <&macro_param_1to1>, <&tog 0>,
+                <&macro_wait_time 250>,
+                <&rgb_ug RGB_TOG>,
+                <&macro_wait_time 0>,
+                <&rgb_ug RGB_TOG>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
 #+end_src
 
-** Base
+* Base layer
 
-Main matrix:
+Default typing layer with home-row modifiers and thumb access to numbers,
+symbols, function keys, and common modifiers. Tap Caps for Caps Lock or hold
+it for Numbers.
 
-| ESC    | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | BSPC    |
-| TAB    | Q | W | E | R | T | Y | U | I | O | P | -/AD    |
-| CAPS   | A | S | D | F | G | H | J | K | L | ; | '       |
-| SHIFT  | Z | X | C | V | B | N | M | , | . | / | 2xAOE   |
+Tomahawk has fewer thumb keys than Imprint, so Admin shares the backslash key
+(tap for backslash, hold for Admin), and Function shares the right Command
+thumb key (tap for Command, hold for Function).
+
+| =     | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | -      |
+| TAB   | Q | W | E | R | T | Y | U | I | O | P | BSLH/AD |
+| CAPS/# | A | S | D | F | G | H | J | K | L | ; | '      |
+| SHIFT | Z | X | C | V | B | N | M | , | . | / | 2xAOE  |
 
 Thumbs:
 
-| HYPER | TAB/ME | SPACE | ESC/# | ESC/S1 | ENTER | BSP/S2 | CMD |
+| HYPER | TAB/ME | SPACE | ESC/# | ESC/S1 | ENTER/# | BSP/S2 | CMD/FN |
 
-#+name: default-layer
-#+begin_src c
+#+begin_src C
         default_layer {
             display-name = "Base";
             bindings = <
-&kp ESC         &kp N1  &kp N2            &kp N3            &kp N4  &kp N5               &kp N6  &kp N7  &kp N8             &kp N9          &kp N0    &kp BSPC
-&kp TAB         &kp Q   &kp W             &kp E             &kp R   &kp T                &kp Y   &kp U   &kp I              &kp O           &kp P     &lt ADMIN MINUS
-&kp CAPSLOCK    &hm LGUI A  &hm LALT S    &hm LCTRL D       &hm LSHFT F  &kp G           &kp H   &hm RSHFT J  &hm RCTRL K      &hm LALT L      &hm RGUI SEMI  &kp SQT
+&kp EQUAL       &kp N1  &kp N2            &kp N3            &kp N4  &kp N5               &kp N6  &kp N7  &kp N8             &kp N9          &kp N0    &kp MINUS
+&kp TAB         &kp Q   &kp W             &kp E             &kp R   &kp T                &kp Y   &kp U   &kp I              &kp O           &kp P     &lt ADMIN BSLH
+&lt NUMBERS CAPS &hm LGUI A  &hm LALT S   &hm LCTRL D       &hm LSHFT F  &kp G           &kp H   &hm RSHFT J  &hm RCTRL K      &hm LALT L      &hm RGUI SEMI  &kp SQT
 &kp LEFT_SHIFT  &kp Z   &kp X             &kp C             &kp V   &kp B                &kp N   &kp M   &kp COMMA          &kp DOT         &kp FSLH  &td_aoe4
-                        &kp LC(LS(LA(LGUI)))  &mt LC(LA(LSHFT)) TAB  &kp SPACE &lt NUMBERS ESC  &lt SYMBOL_1 ESC &kp RET &lt SYMBOL_2 BSPC &kp RIGHT_COMMAND
+                        &kp LC(LS(LA(LGUI)))  &mt LC(LA(LSHFT)) TAB  &kp SPACE &lt NUMBERS ESC  &lt SYMBOL_1 ESC &lt NUMBERS RET &lt SYMBOL_2 BSPC &lt FUNCTION RGUI
             >;
 
             sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>;
         };
 #+end_src
 
-** Numbers
+* Numbers layer
 
-Main matrix:
+Right-hand number pad with mouse buttons 4 and 5 on the F and G keys. The
+rotary encoder continues to control volume.
 
-|   |      |   |   |   |     |   | 7 | 8 | 9 | = |   |
-|   | BACK |   |   |   | FWD | \ | 4 | 5 | 6 | 0 |   |
-|   |      |   |   |   |     | ` | 1 | 2 | 3 | / |   |
+|       |   |   |   |     |     |       |   |   |   |   |   |
+|       |   |   |   |     |     | -     | 7 | 8 | 9 | = |   |
+|       |   |   |   | MB4 | MB5 | \     | 4 | 5 | 6 | 0 |   |
+|       |   |   |   |     |     | GRAVE | 1 | 2 | 3 | / |   |
 
-Thumbs:
-
-| TRANS | TRANS | TRANS | TRANS | TRANS | TRANS | TRANS | TRANS |
-
-#+name: numbers-layer
-#+begin_src c
+#+begin_src C
         numbers_layer {
             display-name = "Numbers";
             bindings = <
 &trans     &trans    &trans    &trans     &trans  &trans            &trans       &trans     &trans     &trans    &trans    &trans
 &trans     &none     &none     &none      &none   &none             &kp MINUS    &kp N7     &kp N8     &kp N9    &kp EQUAL &trans
-&trans     &kp K_BACK &none    &none      &none   &kp K_FORWARD     &kp BSLH     &kp N4     &kp N5     &kp N6    &kp N0    &trans
+&trans     &none     &none    &none      &mkp MB4 &mkp MB5          &kp BSLH     &kp N4     &kp N5     &kp N6    &kp N0    &trans
 &trans     &none     &none     &none      &none   &none             &kp GRAVE    &kp N1     &kp N2     &kp N3    &kp FSLH  &trans
                      &trans    &trans     &trans  &trans            &trans       &trans     &trans     &trans
             >;
@@ -202,25 +160,41 @@ Thumbs:
         };
 #+end_src
 
-** Symbol 1
+* Function layer
 
-Main matrix:
+Hold the right Command thumb key for a conventional F1-F12 row. All other
+positions are transparent.
 
-|   | [ | ( | ) | ] | ? |      | VOL- | VOL+ | MUTE  |   |   |
-|   | ^ | = | _ | $ | * | LEFT | DOWN | UP   | RIGHT |   |   |
-|   | ! | [ | ] | - | / |      |      |      |       |   |   |
+#+begin_src C
+        function_layer {
+            display-name = "Function";
+            bindings = <
+&kp F1  &kp F2  &kp F3  &kp F4  &kp F5  &kp F6          &kp F7  &kp F8  &kp F9  &kp F10  &kp F11  &kp F12
+&trans  &trans  &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans   &trans   &trans
+&trans  &trans  &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans   &trans   &trans
+&trans  &trans  &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans   &trans   &trans
+                &trans  &trans  &trans  &trans          &trans  &trans  &trans  &trans
+            >;
 
-Thumbs:
+            sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>;
+        };
+#+end_src
 
-| TRANS | TRANS | TRANS | TRANS | TRANS | TRANS | TRANS | TRANS |
+* Symbol 1 layer
 
-#+name: symbol-1-layer
-#+begin_src c
+Primary symbol layer. Punctuation is on the left and arrows are on the right.
+
+|       |   |   |   |   |   |      |      |    |       |   |   |
+|       | [ | ( | ) | ] | ? |      |      |    |       |   |   |
+|       | ^ | = | _ | $ | * | LEFT | DOWN | UP | RIGHT |   |   |
+|       | ! | [ | ] | - | / |      |      |    |       |   |   |
+
+#+begin_src C
         symbol_1_layer {
             display-name = "Symbol 1";
             bindings = <
 &trans     &trans     &trans     &trans      &trans     &trans            &trans     &trans        &trans        &trans      &trans    &trans
-&trans     &kp LBRC   &kp LPAR   &kp RPAR    &kp RBRC   &kp QMARK         &none      &kp K_VOL_DN  &kp K_VOL_UP  &kp K_MUTE  &none     &trans
+&trans     &kp LBRC   &kp LPAR   &kp RPAR    &kp RBRC   &kp QMARK         &none      &none         &none         &none       &none     &trans
 &trans     &kp CARET  &kp EQUAL  &kp UNDER   &kp DLLR   &kp STAR          &kp LEFT   &kp DOWN      &kp UP        &kp RIGHT   &none     &trans
 &trans     &kp EXCL   &kp LBKT   &kp RBKT    &kp MINUS  &kp FSLH          &none      &none         &none         &none       &none     &trans
                       &trans      &trans      &trans     &trans            &trans     &trans        &trans        &trans
@@ -230,20 +204,16 @@ Thumbs:
         };
 #+end_src
 
-** Symbol 2
+* Symbol 2 layer
 
-Main matrix:
+Secondary symbol layer with additional punctuation and paired symbols.
 
-|   | # | : | ; | ' | " |    |   |   |   |   |   |   |
-|   | ~ | < | > |   |   | \\ |   |   |   |   |   |   |
-|   | @ | & | % | + | . |    |   |   |   |   |   |   |
+|       |   |   |   |   |   |   |   |   |   |   |   |
+|       | # | : | ; | ' | " |   |   |   |   |   |   |
+|       | ~ | < | > | PIPE | BSLH |   |   |   |   |   |   |
+|       | @ | & | % | + | . |   |   |   |   |   |   |
 
-Thumbs:
-
-| TRANS | TRANS | TRANS | TRANS | TRANS | TRANS | TRANS | TRANS |
-
-#+name: symbol-2-layer
-#+begin_src c
+#+begin_src C
         symbol_2_layer {
             display-name = "Symbol 2";
             bindings = <
@@ -258,97 +228,107 @@ Thumbs:
         };
 #+end_src
 
-** AOE4
+* AOE4 layer
 
-*** Base
+Age of Empires IV gaming layer. Double-tap the lower-right pinky key to enter
+or leave it. The right half is intentionally transparent so the left hand can
+run the game controls while the other hand uses the mouse.
 
-Main matrix:
+** Command reference
 
-| ESC    | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | BSPC   |
-| ALT    | Q | W | E | R | T | Y | U | I | O | P |        |
-| DEL/FN | A | S | D | F | G | H | J | K | L | ; | '      |
-| TAB    | Z | X | C | V | B | N | M | , | . | / | 2xAOE  |
+The in-game control settings remain the source of truth if hotkeys have been
+remapped. The build menu uses Q/W/E/R for age tabs and
+A/S/D/F/G/Z/X/C/V/B for buildings within the active tab.
+
+| Key | Common AOE4 command                    |
+|-----+----------------------------------------|
+| Q   | Age I / first build-menu item          |
+| W   | Age II / second build-menu item        |
+| E   | Age III / third build-menu item        |
+| R   | Age IV / fourth build-menu item        |
+| H   | Cycle or center on Town Center         |
+| F1  | Select all military buildings         |
+| F2  | Select all economic buildings         |
+| F3  | Select all research buildings         |
+| F4  | Select landmarks, wonders, and TCs     |
+| M   | Alternate military-building selection |
+
+** Layer definition
+
+| 0   | 1 | 2 | 3 | 4 | 5 |   |   |   |   |   |       |
+| TAB | Q | W | E | R | T |   |   |   |   |   |       |
+| FN  | A | S | D | F | G |   |   |   |   |   |       |
+| ALT | Z | X | C | V | B |   |   |   |   |   | 2xAOE |
 
 Thumbs:
 
-| SPACE | CTRL | SHIFT | H | ESC | ENTER | BSPC | CTRL |
+| SPACE | CTRL | SHIFT | M | ESC | / | CTRL+SHIFT | CTRL+ALT |
 
-#+name: aoe4-layer
-#+begin_src c
+#+begin_src C
         aoe4_layer {
             display-name = "AOE4";
             bindings = <
-&kp ESC         &kp N1  &kp N2  &kp N3  &kp N4  &kp N5            &kp N6  &kp N7  &kp N8     &kp N9    &kp N0    &kp BSPC
-&kp LALT        &kp Q   &kp W   &kp E   &kp R   &kp T             &kp Y   &kp U   &kp I      &kp O     &kp P     &none
-&lt AOE4_FN DEL  &kp A   &kp S   &kp D   &kp F   &kp G             &kp H   &kp J   &kp K      &kp L     &kp SEMI  &kp SQT
-&kp TAB         &kp Z   &kp X   &kp C   &kp V   &kp B             &kp N   &kp M   &kp COMMA  &kp DOT   &kp FSLH  &td_aoe4
-                        &kp SPACE  &kp LCTRL  &kp LSHFT  &kp H  &kp ESC  &kp RET  &kp BSPC  &kp RCTRL
+&kp N0      &kp N1  &kp N2  &kp N3  &kp N4  &kp N5          &trans  &trans  &trans  &trans  &trans  &trans
+&kp TAB     &kp Q   &kp W   &kp E   &kp R   &kp T           &trans  &trans  &trans  &trans  &trans  &trans
+&mo AOE4_FN &kp A   &kp S   &kp D   &kp F   &kp G           &trans  &trans  &trans  &trans  &trans  &trans
+&kp LALT    &kp Z   &kp X   &kp C   &kp V   &kp B           &trans  &trans  &trans  &trans  &trans  &td_aoe4
+                    &kp SPACE  &kp LCTRL  &kp LSHFT  &kp M    &kp ESC  &kp FSLH  &kp LC(LSHFT)  &kp LC(LALT)
             >;
 
             sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>;
         };
 #+end_src
 
-*** AOE4 FN
+* AOE4 FN layer
 
-Main matrix:
+Momentary AOE4 sublayer held with the left home-row outer key. It exposes
+6-0, F1-F5, quote, comma, period, H, and Delete.
 
-|   |  6  |  7   |  8 |  9 |  0 |   |   |   |   |   |   |
-|   | F1  | F2   | F3 | F4 | F5 |   |   |   |   |   |   |
-|   |     | HOME |  , |  . |    |   |   |   |   |   |   |
-|   |     |      |    |    |    |   |   |   |   |   |   |
-
-Thumbs:
-
-| TRANS | TRANS | TRANS | TRANS | TRANS | TRANS | TRANS | TRANS |
-
-#+name: aoe4-fn-layer
-#+begin_src c
+#+begin_src C
         aoe4_fn_layer {
             display-name = "AOE4 FN";
             bindings = <
-&trans         &kp N6   &kp N7   &kp N8   &kp N9   &kp N0           &trans  &trans  &trans    &trans   &trans   &trans
-&trans         &kp F1   &kp F2   &kp F3   &kp F4   &kp F5           &trans  &trans  &trans    &trans   &trans   &trans
-&trans         &none    &kp HOME &kp COMMA &kp DOT &trans           &trans  &trans  &trans    &trans   &trans   &trans
-&trans         &trans   &trans   &trans   &trans   &trans           &trans  &trans  &trans    &trans   &trans   &trans
-                        &trans    &trans    &trans            &trans      &trans   &trans   &trans    &trans
+&trans  &kp N6  &kp N7   &kp N8     &kp N9   &kp N0          &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &kp F1  &kp F2   &kp F3     &kp F4   &kp F5          &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &none   &kp SQT  &kp COMMA  &kp DOT  &kp H           &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans   &trans     &trans   &trans          &trans  &trans  &trans  &trans  &trans  &trans
+                &trans   &kp DEL    &trans   &trans          &trans  &trans  &trans  &trans
             >;
 
             sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>;
         };
 #+end_src
 
-** Admin
+* Admin layer
 
-Main matrix:
+Bluetooth, RGB, media, and bootloader access. The two outside bottom-row keys
+enter the bootloader, preserving recovery access on either half.
 
-| BTCLR | BT1 | BT2 | BT3 | BT4 | BT5 | RGB  | HUE+ | SAT+ | BRI+ | SPD+ | FX+ |
-|       |     |     |     |     |     |      | HUE- | SAT- | BRI- | SPD- | FX- |
-| `     | !   | @   | #   | $   | %   | ^    | &    | *    | (    | )    | ~   |
-| BOOT  |     |     |     | [   | ]   | BOOT | _    | +    | {    | }    | |   |
+| BTCLR | BT1 | BT2 | BT3 | BT4 | BT5 | RGB  | FX+  | HUE+ | SAT+ | BRI+ | SPD+ |
+|       |     |     |     |     |     | HUE- | SAT- | BRI- | SPD- | FX-  |      |
+|       |     |     |     |     |     |      | VOL- | VOL+ | MUTE |      |      |
+| BOOT  |     |     |     |     |     |      |      |      |      |      | BOOT |
 
-Thumbs:
-
-| TRANS | TRANS | TRANS | TRANS | TRANS | TRANS | TRANS | TRANS |
-
-#+name: admin-layer
-#+begin_src c
+#+begin_src C
         admin_layer {
             display-name = "Admin";
             bindings = <
-&bt BT_CLR  &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4         &rgb_ug RGB_TOG  &rgb_ug RGB_HUI  &rgb_ug RGB_SAI  &rgb_ug RGB_BRI  &rgb_ug RGB_SPI  &rgb_ug RGB_EFF
-&trans      &trans        &trans        &trans        &trans        &trans               &trans           &rgb_ug RGB_HUD  &rgb_ug RGB_SAD  &rgb_ug RGB_BRD  &rgb_ug RGB_SPD  &rgb_ug RGB_EFR
-&kp GRAVE   &kp EXCL      &kp AT        &kp HASH      &kp DOLLAR    &kp PRCNT            &kp CARET  &kp AMPS   &kp KP_MULTIPLY  &kp LPAR  &kp RPAR  &kp TILDE
-&bootloader &trans        &trans        &trans        &kp LBKT      &kp RBKT             &bootloader &kp MINUS  &kp KP_PLUS      &kp LBRC  &kp RBRC  &kp PIPE
-                          &trans        &trans        &trans        &trans               &trans  &trans     &trans     &trans
+&bt BT_CLR   &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4        &rgb_ug RGB_TOG  &rgb_ug RGB_EFF  &rgb_ug RGB_HUI  &rgb_ug RGB_SAI  &rgb_ug RGB_BRI  &rgb_ug RGB_SPI
+&trans       &trans        &trans        &trans        &trans        &trans              &rgb_ug RGB_HUD  &rgb_ug RGB_SAD  &rgb_ug RGB_BRD  &rgb_ug RGB_SPD  &rgb_ug RGB_EFR  &trans
+&trans       &trans        &trans        &trans        &trans        &trans              &trans           &kp K_VOL_DN     &kp K_VOL_UP     &kp K_MUTE       &trans           &trans
+&bootloader  &trans        &trans        &trans        &trans        &trans              &trans           &trans           &trans           &trans           &trans           &bootloader
+                           &trans        &trans        &trans        &trans              &trans           &trans           &trans           &trans
             >;
 
             sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>;
         };
+
+        extra_3 { status = "reserved"; };
+    };
+};
 #+end_src
 
-
-* Footer
 # Local Variables:
-# eval: (add-hook 'after-save-hook (lambda () (when (derived-mode-p 'org-mode) (org-babel-tangle))) nil t)
+# eval: (setq-local org-src-preserve-indentation t)
+# eval: (add-hook 'after-save-hook (lambda nil (when (derived-mode-p 'org-mode) (org-babel-tangle))) nil t)
 # End:
